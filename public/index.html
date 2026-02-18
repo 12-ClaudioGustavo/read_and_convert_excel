@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Processamento de Pessoas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .drag-active {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        
+        .hover-scale {
+            transition: transform 0.2s ease;
+        }
+        
+        .hover-scale:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <div class="bg-white rounded-2xl shadow-xl p-8">
+                <h1 class="text-4xl font-bold text-gray-800 mb-3">
+                    <i class="fas fa-users text-blue-600 mr-3"></i>
+                    Sistema de Processamento de Pessoas
+                </h1>
+                <p class="text-gray-600 text-lg">
+                    Processe arquivos .txt ou .csv e gere planilhas Excel automaticamente
+                </p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid lg:grid-cols-2 gap-8">
+            <!-- Upload Section -->
+            <section class="bg-white rounded-2xl shadow-xl p-8">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">
+                    <i class="fas fa-upload text-blue-600 mr-2"></i>
+                    Upload de Arquivo
+                </h2>
+                
+                <!-- Drag & Drop Area -->
+                <div id="dropZone" class="border-3 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-blue-400 transition-colors cursor-pointer bg-gray-50">
+                    <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-700 font-medium mb-2">Arraste seu arquivo aqui</p>
+                    <p class="text-gray-500 text-sm mb-4">ou</p>
+                    <label for="fileInput" class="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg cursor-pointer hover:bg-blue-700 transition-colors hover-scale">
+                        <i class="fas fa-folder-open mr-2"></i>
+                        Escolher Arquivo
+                    </label>
+                    <input type="file" id="fileInput" accept=".txt,.csv" class="hidden">
+                    <p class="text-gray-500 text-sm mt-4">Formatos aceitos: .txt, .csv</p>
+                </div>
+
+                <!-- File Info -->
+                <div id="fileInfo" class="hidden mt-6 p-4 bg-blue-50 rounded-lg fade-in">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <i class="fas fa-file-alt text-blue-600 mr-3"></i>
+                            <div>
+                                <p class="font-medium text-gray-800" id="fileName"></p>
+                                <p class="text-sm text-gray-600" id="fileSize"></p>
+                            </div>
+                        </div>
+                        <button id="removeFile" class="text-red-500 hover:text-red-700">
+                            <i class="fas fa-times-circle text-xl"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Process Button -->
+                <button id="processBtn" class="w-full mt-6 bg-green-600 text-white py-3 rounded-lg font-medium hover:bg-green-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed hover-scale" disabled>
+                    <i class="fas fa-cogs mr-2"></i>
+                    Processar Arquivo
+                </button>
+            </section>
+
+            <!-- Results Section -->
+            <section class="bg-white rounded-2xl shadow-xl p-8">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">
+                    <i class="fas fa-chart-bar text-green-600 mr-2"></i>
+                    Resultados
+                </h2>
+
+                <!-- Progress Bar -->
+                <div id="progressContainer" class="hidden mb-6">
+                    <div class="flex justify-between text-sm text-gray-600 mb-2">
+                        <span>Processando...</span>
+                        <span id="progressText">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-3">
+                        <div id="progressBar" class="bg-blue-600 h-3 rounded-full progress-bar" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Statistics -->
+                <div id="statistics" class="hidden grid grid-cols-2 gap-4 mb-6 fade-in">
+                    <div class="bg-green-50 p-4 rounded-lg text-center">
+                        <i class="fas fa-check-circle text-green-600 text-2xl mb-2"></i>
+                        <p class="text-2xl font-bold text-green-800" id="validCount">0</p>
+                        <p class="text-sm text-gray-600">Registros Válidos</p>
+                    </div>
+                    <div class="bg-red-50 p-4 rounded-lg text-center">
+                        <i class="fas fa-exclamation-triangle text-red-600 text-2xl mb-2"></i>
+                        <p class="text-2xl font-bold text-red-800" id="errorCount">0</p>
+                        <p class="text-sm text-gray-600">Erros</p>
+                    </div>
+                </div>
+
+                <!-- Preview -->
+                <div id="preview" class="hidden">
+                    <h3 class="text-lg font-medium text-gray-800 mb-3">
+                        <i class="fas fa-eye text-blue-600 mr-2"></i>
+                        Prévia dos Dados
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th class="px-3 py-2 text-left text-gray-700">Nome</th>
+                                    <th class="px-3 py-2 text-left text-gray-700">Gênero</th>
+                                    <th class="px-3 py-2 text-left text-gray-700">Data</th>
+                                    <th class="px-3 py-2 text-left text-gray-700">Turma</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewBody" class="divide-y divide-gray-200">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Download Button -->
+                <button id="downloadBtn" class="w-full mt-6 bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors hidden hover-scale">
+                    <i class="fas fa-download mr-2"></i>
+                    Baixar Planilha Excel
+                </button>
+
+                <!-- Errors -->
+                <div id="errors" class="hidden mt-6">
+                    <h3 class="text-lg font-medium text-red-800 mb-3">
+                        <i class="fas fa-exclamation-circle mr-2"></i>
+                        Erros Encontrados
+                    </h3>
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-4 max-h-40 overflow-y-auto">
+                        <ul id="errorList" class="text-sm text-red-700 space-y-1">
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Instructions -->
+        <section class="mt-10 bg-white rounded-2xl shadow-xl p-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-6">
+                <i class="fas fa-info-circle text-blue-600 mr-2"></i>
+                Como Usar
+            </h2>
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="text-center">
+                    <div class="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-file-upload text-blue-600 text-xl"></i>
+                    </div>
+                    <h3 class="font-medium text-gray-800 mb-2">1. Envie o Arquivo</h3>
+                    <p class="text-sm text-gray-600">Arraste ou selecione um arquivo .txt ou .csv com os dados</p>
+                </div>
+                <div class="text-center">
+                    <div class="bg-green-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-play text-green-600 text-xl"></i>
+                    </div>
+                    <h3 class="font-medium text-gray-800 mb-2">2. Processe</h3>
+                    <p class="text-sm text-gray-600">Clique em processar para analisar e validar os dados</p>
+                </div>
+                <div class="text-center">
+                    <div class="bg-purple-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-file-excel text-purple-600 text-xl"></i>
+                    </div>
+                    <h3 class="font-medium text-gray-800 mb-2">3. Baixe Excel</h3>
+                    <p class="text-sm text-gray-600">Faça o download da planilha Excel ordenada</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Format Example -->
+        <section class="mt-10 bg-white rounded-2xl shadow-xl p-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-6">
+                <i class="fas fa-code text-blue-600 mr-2"></i>
+                Formato do Arquivo
+            </h2>
+            <div class="bg-gray-50 rounded-lg p-6">
+                <p class="text-gray-700 mb-4">Cada linha deve conter 4 campos separados por espaços:</p>
+                <div class="bg-gray-900 text-green-400 p-4 rounded-lg font-mono text-sm">
+                    <div>Nome Completo    Gênero    Data (yyyy-mm-dd)    Turma</div>
+                    <div class="text-gray-500 mt-2">Afonsina Tusamba Kedivuako Kiazayilawoko    M    1999-03-01    A</div>
+                    <div class="text-gray-500">Ana Carolina Silva Santos    F    1998-07-15    B</div>
+                    <div class="text-gray-500">Bruno Oliveira Costa    M    2000-11-22    C</div>
+                </div>
+                <div class="grid md:grid-cols-4 gap-4 mt-6">
+                    <div class="bg-blue-50 p-3 rounded">
+                        <p class="font-medium text-blue-800">Nome</p>
+                        <p class="text-sm text-gray-600">Texto completo</p>
+                    </div>
+                    <div class="bg-green-50 p-3 rounded">
+                        <p class="font-medium text-green-800">Gênero</p>
+                        <p class="text-sm text-gray-600">M ou F</p>
+                    </div>
+                    <div class="bg-purple-50 p-3 rounded">
+                        <p class="font-medium text-purple-800">Data</p>
+                        <p class="text-sm text-gray-600">yyyy-mm-dd</p>
+                    </div>
+                    <div class="bg-orange-50 p-3 rounded">
+                        <p class="font-medium text-orange-800">Turma</p>
+                        <p class="text-sm text-gray-600">A, B ou C</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+</body>
+</html>
